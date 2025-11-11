@@ -1,1 +1,1 @@
-rootProject.name = "agent-api"
+rootProject.name = "demo-koog-agentic-stock-api"
