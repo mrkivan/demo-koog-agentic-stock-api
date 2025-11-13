@@ -4,16 +4,15 @@ import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.agent.singleRunStrategy
 import ai.koog.agents.core.tools.ToolRegistry
-import ai.koog.agents.core.tools.reflect.asTools
 import ai.koog.agents.ext.tool.AskUser
 import ai.koog.agents.ext.tool.SayToUser
 import ai.koog.agents.features.eventHandler.feature.handleEvents
+import ai.koog.agents.mcp.McpToolRegistryProvider
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.OllamaModels
 import ai.koog.prompt.params.LLMParams
-import com.demo.stock.api.tool.StockDataTools
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
@@ -28,7 +27,7 @@ class StockAnalysisAgent() {
                 system(
                     """
                 You are a financial AI agent. Input is "Company: SYMBOL\nMonths: N".
-                Call ONE tool at a time: First fetchFinnhubQuote(SYMBOL), then in next iteration fetchTwelveDataHistory(SYMBOL, N).
+                Call ONE tool at a time: First fetch_finnhub_quote(SYMBOL), then in next iteration fetch_twelve_data_history(SYMBOL, N).
                 Here's an example format. Use the same structure:
                 Apple Inc (AAPL)
                 Current Price: $175.30 (Open: $172.10, High: $178.00, Low: $170.50)
@@ -52,30 +51,44 @@ class StockAnalysisAgent() {
         val executor: PromptExecutor = simpleOllamaAIExecutor()
         // simpleGoogleAIExecutor(ApiKeyService.googleApiKey) -> use this for Google Gemini API
 
-        val toolRegistry = ToolRegistry {
+        // MCP tools via SSE
+        val transport = McpToolRegistryProvider.defaultSseTransport("http://127.0.0.1:8000/mcp")
+        val mcpRegistry = McpToolRegistryProvider.fromTransport(
+            transport = transport,
+            name = "mcp-stock-client",
+            version = "1.0.0"
+        )
+
+        // Combine both registries manually
+        val combinedRegistry = ToolRegistry {
+            // re-register tools from local registry
             tool(AskUser)
             tool(SayToUser)
-            tools(StockDataTools().asTools())  // Your tools
+
+            // re-register tools from mcp registry
+            mcpRegistry.tools.forEach {
+                logger.info { "Discovered MCP Tools: ${it.name}" }  // fetch_finnhub_quote, etc.
+                tool(it)
+            }
         }
+
         val agent = AIAgent(
             id = "financial-assistant",
             promptExecutor = executor,
             strategy = singleRunStrategy(),
             agentConfig = agentConfig,
-            toolRegistry = toolRegistry
+            toolRegistry = combinedRegistry
         )
         {
             handleEvents {
-                handleEvents {
-                    onToolCallStarting { e ->
-                        logger.info { "Tool called: ${e.tool.name}, args=${e.toolArgs}" }
-                    }
-                    onAgentExecutionFailed { e ->
-                        logger.info { "Agent error: ${e.throwable.message}" }
-                    }
-                    onAgentCompleted { e ->
-                        logger.info { "Final result: ${e.result}" }
-                    }
+                onToolCallStarting { e ->
+                    logger.info { "Tool called: ${e.tool.name}, args=${e.toolArgs}" }
+                }
+                onAgentExecutionFailed { e ->
+                    logger.info { "Agent error: ${e.throwable.message}" }
+                }
+                onAgentCompleted { e ->
+                    logger.info { "Final result: ${e.result}" }
                 }
             }
         }

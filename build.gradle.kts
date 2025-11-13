@@ -40,9 +40,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     // Updated Koog modules to 0.5.0 (fixes serialization mismatches, SSE stability)
-    implementation("ai.koog:koog-spring-boot-starter:0.5.0")
-    implementation("ai.koog:koog-agents-jvm:0.5.0")
-    implementation("ai.koog:prompt-executor-google-client-jvm:0.5.0")
+    implementation("ai.koog:koog-spring-boot-starter:0.5.2")
+    implementation("ai.koog:koog-agents-jvm:0.5.2")
+    implementation("ai.koog:prompt-executor-google-client-jvm:0.5.2")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
