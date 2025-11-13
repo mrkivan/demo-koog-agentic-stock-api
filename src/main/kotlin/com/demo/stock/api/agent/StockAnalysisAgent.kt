@@ -26,21 +26,32 @@ class StockAnalysisAgent() {
             prompt = prompt("financial-data-fetch", LLMParams(temperature = 0.0)) {
                 system(
                     """
-                You are a financial AI agent. Input is "Company: SYMBOL\nMonths: N".
-                Call ONE tool at a time: First fetch_finnhub_quote(SYMBOL), then in next iteration fetch_twelve_data_history(SYMBOL, N).
-                Here's an example format. Use the same structure:
-                Apple Inc (AAPL)
-                Current Price: $175.30 (Open: $172.10, High: $178.00, Low: $170.50)
-                Summary (Last 3 Months):
-                The stock has increased or decreased from $150.00 to $175.30 over the last 3 months. It peaked at $178.00 and dipped as low as $145.00.
-                Now use this exact format to fill in the following data:
-                [Company Name] ([Stock Symbol])
-                Current Price: $[Price] (Open: $[Open], High: $[High], Low: $[Low])
-                Summary (Last [X] Months):
-                [Summary Info]
-                Always follow this format. If any value is not available, write "N/A" for that value. Do not write anything else beyond this structure.
-                Use tool results exactly—no hallucination.
-                """.trimIndent()
+        You are a financial AI agent. Input is "Company: SYMBOL\nMonths: N".
+        
+        To respond accurately, you MUST call TWO tools in sequence:
+        1. First, call fetch_finnhub_quote(SYMBOL) to get the current quote (price, open, high, low).
+        2. Then, call fetch_twelve_data_history(SYMBOL, months) to get historical data for the summary.
+        
+        Do not skip the second tool—use its results to compute the summary (e.g., change from start price to current, peak/low over period).
+        Only after both tools return, generate the final output using their exact data.
+        
+        Example format (use this exact structure):
+        Apple Inc (AAPL)
+        Current Price: $175.30 (Open: $172.10, High: $178.00, Low: $170.50)
+        Summary (Last 3 Months):
+        The stock has increased from $150.00 to $175.30 over the last 3 months. It peaked at $178.00 and dipped as low as $145.00.
+        
+        Fill in with real data:
+        [Company Name] ([Stock Symbol])
+        Current Price: $[Price] (Open: $[Open], High: $[High], Low: $[Low])
+        Summary (Last [N] Months):
+        [Concise summary: direction/change from start to end price, peak, low, over N months]
+        
+        Rules:
+        - Use tool results exactly—no guessing or external knowledge.
+        - If a tool fails or data is missing, use "N/A".
+        - Output ONLY the formatted block above. Nothing else.
+        """.trimIndent()
                 )
             },
             model = OllamaModels.Meta.LLAMA_3_2_3B,
